@@ -20,7 +20,7 @@ Opening `target:8090`, we are greeted with a login screen. On my first attempt w
 
 ## 2. Lifting the security lock
 
-The first objective was to lift the security lock so we could issue commands at all. While doing web recon, I found access to the command logs. Browsing through them revealed this line:
+The first objective was to lift the security lock so we could issue commands at all. While doing web recon, I found access to the [command logs](artifacts/command_export_2026-11-19_05-44-09.csv). Browsing through them revealed this line:
 
 ```text
 2026-07-10T09:33:16.379Z	/cfs/ADCS_SAFE_MODE	Enable: 0	127.0.0.1	0	operator	default	1887C0000002050000	OK	OK	OK	[...]
@@ -38,7 +38,7 @@ We can now see on `target:8081` that the lock has been lifted.
 
 Now for the second stage. In the commands listed in Yamcs's dashboard, we see one called `ROT_NOOP`, and invoking it does absolutely nothing.
 
-So back into the logs we go, and we discover a command that has been hidden from us:
+So back into the [logs](artifacts/command_export_2026-11-19_05-44-09.csv) we go, and we discover a command that has been hidden from us:
 
 ```text
 2026-07-10T10:06:22.799Z	/cfs/ROT_SET_ANGLE	AngleDeci: 900, RateDeci: 150	127.0.0.1	0	operator	default	1887C0000005010084039600	OK	OK	OK	[...]
@@ -104,7 +104,9 @@ We get a shell!
 
 ## 5. Looking through `cfs.xml`
 
-After some simple enumeration, we find an XML file called `cfs.xml`. Looking through it, we can see a commented-out command called `ROT_SET_LIMIT`.
+After some simple enumeration, we find an XML file called [`cfs.xml`](artifacts/cfs.xml). Looking through it, we can see a commented-out command called `ROT_SET_LIMIT`.
+
+The full file is linked above; here are the interesting bits, with `[...]` where I left stuff out:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

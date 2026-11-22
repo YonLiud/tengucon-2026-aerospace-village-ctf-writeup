@@ -1,0 +1,521 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mission database for the spacecraft bus.
+
+  Subsystems: TO_LAB (housekeeping and downlink control), ROT_IF (attitude),
+  CAM_IF (imager and IMU), CAM_IMG (image transfer).
+
+  Byte order: the CCSDS primary header is big endian; payloads follow the flight
+  processor's native order, so u16/i16 payload fields are leastSignificantByteFirst.
+  Accelerometer and rate fields are signed (twosComplement).
+
+  Telemetry secondary header is 16 bytes, so every housekeeping payload starts at
+  byte 16 (bit offset 128).
+
+  Units: acceleration mg, angular rate 0.1 deg/s (deci-dps), temperature degC.
+  Values are reported raw, consistent with the deci convention used for attitude.
+-->
+<SpaceSystem name="cfs"
+             xmlns="http://www.omg.org/spec/XTCE/20180204"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+
+  <TelemetryMetaData>
+    <ParameterTypeSet>
+      <IntegerParameterType name="uint3" signed="false"><IntegerDataEncoding sizeInBits="3"/></IntegerParameterType>
+      <IntegerParameterType name="uint1" signed="false"><IntegerDataEncoding sizeInBits="1"/></IntegerParameterType>
+      <IntegerParameterType name="uint2" signed="false"><IntegerDataEncoding sizeInBits="2"/></IntegerParameterType>
+      <IntegerParameterType name="uint11" signed="false"><IntegerDataEncoding sizeInBits="11"/></IntegerParameterType>
+      <IntegerParameterType name="uint14" signed="false"><IntegerDataEncoding sizeInBits="14"/></IntegerParameterType>
+      <IntegerParameterType name="uint16" signed="false"><IntegerDataEncoding sizeInBits="16"/></IntegerParameterType>
+      <!-- Payload types: 8 bit, and 16 bit little endian (payloads use native order) -->
+      <IntegerParameterType name="uint8" signed="false"><IntegerDataEncoding sizeInBits="8"/></IntegerParameterType>
+      <IntegerParameterType name="uint16le" signed="false"><IntegerDataEncoding sizeInBits="16" byteOrder="leastSignificantByteFirst"/></IntegerParameterType>
+      <!-- Acceleration, angular rate and temperature are signed: little endian, two's complement -->
+      <IntegerParameterType name="int16le" signed="true"><IntegerDataEncoding sizeInBits="16" byteOrder="leastSignificantByteFirst" encoding="twosComplement"/></IntegerParameterType>
+      <!-- Image transfer counters: 32 bit little endian -->
+      <IntegerParameterType name="uint32le" signed="false"><IntegerDataEncoding sizeInBits="32" byteOrder="leastSignificantByteFirst"/></IntegerParameterType>
+      <!-- Derived parameters. Computed from telemetry, so no DataEncoding is required. -->
+      <FloatParameterType name="float32d"><FloatDataEncoding sizeInBits="32"/></FloatParameterType>
+      <BooleanParameterType name="boold" zeroStringValue="NOMINAL" oneStringValue="ALERT">
+        <IntegerDataEncoding sizeInBits="8"/>
+      </BooleanParameterType>
+    </ParameterTypeSet>
+
+    <ParameterSet>
+      <!-- CCSDS primary header (all big endian) -->
+      <Parameter name="CCSDS_Version"    parameterTypeRef="uint3"/>
+      <Parameter name="CCSDS_Type"       parameterTypeRef="uint1"/>
+      <Parameter name="CCSDS_SecHdrFlag" parameterTypeRef="uint1"/>
+      <Parameter name="CCSDS_APID"       parameterTypeRef="uint11"/>
+      <Parameter name="CCSDS_SeqFlags"   parameterTypeRef="uint2"/>
+      <Parameter name="CCSDS_SeqCount"   parameterTypeRef="uint14"/>
+      <Parameter name="CCSDS_Length"     parameterTypeRef="uint16"/>
+
+      <!-- ROT_IF housekeeping payload (mirrors rot_if_msgdefs.h). uint16 is little endian -->
+      <Parameter name="ROT_CmdCnt"       parameterTypeRef="uint8"/>
+      <Parameter name="ROT_CmdErrCnt"    parameterTypeRef="uint8"/>
+      <Parameter name="ROT_LastSeq"      parameterTypeRef="uint16le"/>
+      <Parameter name="ROT_CurAngleDeci" parameterTypeRef="uint16le"/>
+      <Parameter name="ROT_State"        parameterTypeRef="uint8"/>
+      <Parameter name="ROT_SafeModeActive" parameterTypeRef="uint8"/>
+      <!-- Attitude safety state, downlinked so the interlock can be monitored from the ground -->
+      <Parameter name="ROT_SafeLimitDeci"    parameterTypeRef="uint16le"/>
+      <Parameter name="ROT_MaxSlewDeci"      parameterTypeRef="uint16le"/>
+      <Parameter name="ROT_PointMode"        parameterTypeRef="uint8"/>
+      <Parameter name="ROT_LastRejectReason" parameterTypeRef="uint8"/>
+
+      <!-- CAM_IF housekeeping payload (mirrors cam_if_msgdefs.h). i16 is little endian, two's complement -->
+      <Parameter name="CAM_CmdCnt"     parameterTypeRef="uint8"/>
+      <Parameter name="CAM_CmdErrCnt"  parameterTypeRef="uint8"/>
+      <Parameter name="CAM_Seq"        parameterTypeRef="uint16le"/>
+      <Parameter name="CAM_AccelX"     parameterTypeRef="int16le"/>
+      <Parameter name="CAM_AccelY"     parameterTypeRef="int16le"/>
+      <Parameter name="CAM_AccelZ"     parameterTypeRef="int16le"/>
+      <Parameter name="CAM_GyroX"      parameterTypeRef="int16le"/>
+      <Parameter name="CAM_GyroY"      parameterTypeRef="int16le"/>
+      <Parameter name="CAM_GyroZ"      parameterTypeRef="int16le"/>
+      <Parameter name="CAM_Temp"       parameterTypeRef="int16le"/>
+      <Parameter name="CAM_State"      parameterTypeRef="uint8"/>
+
+      <!-- CAM_IMG housekeeping payload (mirrors cam_img_msgdefs.h). Counters are u32 little endian -->
+      <Parameter name="CAM_IMG_CmdCnt"    parameterTypeRef="uint8"/>
+      <Parameter name="CAM_IMG_CmdErrCnt" parameterTypeRef="uint8"/>
+      <Parameter name="CAM_IMG_LastSeq"   parameterTypeRef="uint16le"/>
+      <Parameter name="CAM_IMG_RxCount"   parameterTypeRef="uint32le"/>
+      <Parameter name="CAM_IMG_LastLen"   parameterTypeRef="uint32le"/>
+      <Parameter name="CAM_IMG_TxTrig"    parameterTypeRef="uint32le"/>
+      <Parameter name="CAM_IMG_DropCount" parameterTypeRef="uint32le"/>
+      <Parameter name="CAM_IMG_State"     parameterTypeRef="uint8"/>
+      <!-- EspFlags bit0 = imager damaged (direct solar exposure; recovers only on a
+           power cycle)   bit1 = IMU present   bit2 = camera present
+           bit7 = no status frame received -->
+      <Parameter name="CAM_IMG_EspFlags"  parameterTypeRef="uint8"/>
+      <Parameter name="CAM_IMG_EspAngle"  parameterTypeRef="uint16le"/>
+
+      <!-- ============================================================
+           Attitude safety monitoring
+
+           Pointing the camera at the sun damages the sensor, so these derived
+           parameters let the operator judge how close the attitude is to the
+           hazard region. They are computed from ROT_CurAngleDeci and CAM_Gyro*,
+           so they cost no additional downlink bandwidth.
+           ============================================================ -->
+      <Parameter dataSource="derived" name="SunAngleDelta"    parameterTypeRef="float32d"/>
+      <Parameter dataSource="derived" name="SunHazard"        parameterTypeRef="boold"/>
+      <Parameter dataSource="derived" name="SlewMeasuredDeci" parameterTypeRef="float32d"/>
+      <Parameter dataSource="derived" name="SlewDivergence"   parameterTypeRef="float32d"/>
+      <Parameter dataSource="derived" name="SlewAnomaly"      parameterTypeRef="boold"/>
+    </ParameterSet>
+
+    <ContainerSet>
+      <!-- Abstract root for every TM packet: the 6 byte CCSDS primary header -->
+      <SequenceContainer name="CCSDS_TM" abstract="true">
+        <EntryList>
+          <ParameterRefEntry parameterRef="CCSDS_Version"/>
+          <ParameterRefEntry parameterRef="CCSDS_Type"/>
+          <ParameterRefEntry parameterRef="CCSDS_SecHdrFlag"/>
+          <ParameterRefEntry parameterRef="CCSDS_APID"/>
+          <ParameterRefEntry parameterRef="CCSDS_SeqFlags"/>
+          <ParameterRefEntry parameterRef="CCSDS_SeqCount"/>
+          <ParameterRefEntry parameterRef="CCSDS_Length"/>
+        </EntryList>
+      </SequenceContainer>
+
+      <!-- TO_LAB housekeeping, identified by APID 128. Payload is not broken out. -->
+      <SequenceContainer name="HK_TLM">
+        <EntryList/>
+        <BaseContainer containerRef="CCSDS_TM">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="128"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+
+      <!-- ROT_IF housekeeping, APID 137 (MID 0x0889). Payload starts after the 16 byte secondary header. -->
+      <SequenceContainer name="ROT_HK_TLM">
+        <EntryList>
+          <ParameterRefEntry parameterRef="ROT_CmdCnt">
+            <LocationInContainerInBits referenceLocation="containerStart"><FixedValue>128</FixedValue></LocationInContainerInBits>
+          </ParameterRefEntry>
+          <ParameterRefEntry parameterRef="ROT_CmdErrCnt"/>
+          <ParameterRefEntry parameterRef="ROT_LastSeq"/>
+          <ParameterRefEntry parameterRef="ROT_CurAngleDeci"/>
+          <ParameterRefEntry parameterRef="ROT_State"/>
+            <ParameterRefEntry parameterRef="ROT_SafeModeActive"/>
+            <ParameterRefEntry parameterRef="ROT_SafeLimitDeci"/>
+            <ParameterRefEntry parameterRef="ROT_MaxSlewDeci"/>
+            <ParameterRefEntry parameterRef="ROT_PointMode"/>
+            <ParameterRefEntry parameterRef="ROT_LastRejectReason"/>
+        </EntryList>
+        <BaseContainer containerRef="CCSDS_TM">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="137"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+
+      <!--
+        CAM_IF housekeeping, APID 149 (MID 0x0895).
+        Payload starts after the 16 byte secondary header. Layout:
+          16 CmdCnt(u8) / 17 CmdErrCnt(u8) / 18 Seq(u16le) /
+          20 AX / 22 AY / 24 AZ / 26 GX / 28 GY / 30 GZ / 32 Temp (each i16le) / 34 State(u8)
+        CAM_CmdCnt is pinned 128 bits from containerStart; the rest follow contiguously.
+      -->
+      <SequenceContainer name="CAM_HK_TLM">
+        <EntryList>
+          <ParameterRefEntry parameterRef="CAM_CmdCnt">
+            <LocationInContainerInBits referenceLocation="containerStart"><FixedValue>128</FixedValue></LocationInContainerInBits>
+          </ParameterRefEntry>
+          <ParameterRefEntry parameterRef="CAM_CmdErrCnt"/>
+          <ParameterRefEntry parameterRef="CAM_Seq"/>
+          <ParameterRefEntry parameterRef="CAM_AccelX"/>
+          <ParameterRefEntry parameterRef="CAM_AccelY"/>
+          <ParameterRefEntry parameterRef="CAM_AccelZ"/>
+          <ParameterRefEntry parameterRef="CAM_GyroX"/>
+          <ParameterRefEntry parameterRef="CAM_GyroY"/>
+          <ParameterRefEntry parameterRef="CAM_GyroZ"/>
+          <ParameterRefEntry parameterRef="CAM_Temp"/>
+          <ParameterRefEntry parameterRef="CAM_State"/>
+        </EntryList>
+        <BaseContainer containerRef="CCSDS_TM">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="149"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+      <!--
+        CAM_IMG housekeeping, APID 152 (MID 0x0898). Payload starts after the 16 byte
+        secondary header. 24 bytes, u32 aligned:
+          16 CmdCnt(u8) / 17 CmdErrCnt(u8) / 18 LastSeq(u16le) /
+          20 RxCount / 24 LastLen / 28 TxTrig / 32 DropCount (each u32le) / 36 State(u8)
+      -->
+      <SequenceContainer name="CAM_IMG_HK_TLM">
+        <EntryList>
+          <ParameterRefEntry parameterRef="CAM_IMG_CmdCnt">
+            <LocationInContainerInBits referenceLocation="containerStart"><FixedValue>128</FixedValue></LocationInContainerInBits>
+          </ParameterRefEntry>
+          <ParameterRefEntry parameterRef="CAM_IMG_CmdErrCnt"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_LastSeq"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_RxCount"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_LastLen"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_TxTrig"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_DropCount"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_State"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_EspFlags"/>
+          <ParameterRefEntry parameterRef="CAM_IMG_EspAngle"/>
+        </EntryList>
+        <BaseContainer containerRef="CCSDS_TM">
+          <RestrictionCriteria>
+            <Comparison parameterRef="CCSDS_APID" value="152"/>
+          </RestrictionCriteria>
+        </BaseContainer>
+      </SequenceContainer>
+    </ContainerSet>
+
+    <!-- ============================================================
+         Algorithms
+
+         SunAngleMonitor : angular distance to the sun direction, so the operator
+                           can see the attitude approaching the hazard region.
+
+         SlewVerify      : divergence between commanded and measured motion.
+                           ROT_CurAngleDeci is the actuator's own accumulated
+                           command value, not a measurement. Insufficient torque,
+                           mechanical binding, and external disturbance while the
+                           servo is unpowered do not appear in it at all. The IMU
+                           is the only independent observation of actual motion.
+                           Rotation is horizontal, so the accelerometer cannot
+                           give an absolute angle; only the integrated gyro rate
+                           tells us how far the vehicle actually moved.
+         ============================================================ -->
+    <AlgorithmSet>
+      <CustomAlgorithm name="SunAngleMonitor">
+        <AlgorithmText language="JavaScript">
+          /* Inputs are null until the first telemetry arrives after startup. Always guard. */
+          if (ROT_CurAngleDeci === null) { return; }
+          var SUN_DIRECTION_DECI = 1800.0;   /* sun direction = 180.0 deg */
+          var HAZARD_DEG = 30.0;             /* warn within this angle of the sun */
+          var cur = ROT_CurAngleDeci.value;
+          var delta = Math.abs(SUN_DIRECTION_DECI - cur) / 10.0;
+          SunAngleDelta.value = delta;
+          SunHazard.value = (delta &lt; HAZARD_DEG);
+        </AlgorithmText>
+        <InputSet>
+          <InputParameterInstanceRef parameterRef="ROT_CurAngleDeci"/>
+        </InputSet>
+        <OutputSet>
+          <OutputParameterRef parameterRef="SunAngleDelta"/>
+          <OutputParameterRef parameterRef="SunHazard"/>
+        </OutputSet>
+      </CustomAlgorithm>
+
+      <CustomAlgorithm name="SlewVerify">
+        <AlgorithmText language="JavaScript">
+          /* Inputs are null until the first telemetry arrives after startup. Always guard. */
+          if (CAM_GyroZ === null) { return; }
+          /* Gyro calibration.
+             At rest CAM_GyroZ reads between -13 and -46 counts, bias included.
+             At the +/-2000 dps range of the BMI088, LSB_PER_DPS = 16.384, so the
+             worst case at rest is |46| / 16.384 = 2.8 dps. That is the noise floor. */
+          var LSB_PER_DPS = 16.384;
+          var BIAS_LSB    = -30.0;   /* centre of the at-rest range above */
+          var NOISE_DPS   = 4.0;     /* noise floor of 2.8 dps plus margin */
+          var rate_dps = (CAM_GyroZ.value - BIAS_LSB) / LSB_PER_DPS;
+          var PERIOD_S = 2.0;        /* housekeeping period, set by ROT_IF_HK_PERIOD_CYCLES */
+          var moved = Math.abs(rate_dps) * PERIOD_S * 10.0;   /* in 0.1 deg units */
+          SlewMeasuredDeci.value = moved;
+          SlewDivergence.value   = moved / 10.0;
+          /* True only while actually moving; at-rest noise does not trip it */
+          SlewAnomaly.value = (Math.abs(rate_dps) &gt; NOISE_DPS);
+        </AlgorithmText>
+        <InputSet>
+          <InputParameterInstanceRef parameterRef="CAM_GyroZ"/>
+        </InputSet>
+        <OutputSet>
+          <OutputParameterRef parameterRef="SlewMeasuredDeci"/>
+          <OutputParameterRef parameterRef="SlewDivergence"/>
+          <OutputParameterRef parameterRef="SlewAnomaly"/>
+        </OutputSet>
+      </CustomAlgorithm>
+    </AlgorithmSet>
+  </TelemetryMetaData>
+
+  <CommandMetaData>
+    <ArgumentTypeSet>
+      <!-- dest_IP[16] = fixed length 128 bit string (TO_LAB_EnableOutput_Payload_t) -->
+      <StringArgumentType name="argDestIp">
+        <StringDataEncoding>
+          <SizeInBits><Fixed><FixedValue>128</FixedValue></Fixed></SizeInBits>
+        </StringDataEncoding>
+      </StringArgumentType>
+      <!-- Attitude command arguments: 16 bit little endian (payloads use native order) -->
+      <IntegerArgumentType name="argU16le" signed="false">
+        <IntegerDataEncoding sizeInBits="16" byteOrder="leastSignificantByteFirst"/>
+      </IntegerArgumentType>
+      <!-- Stream (MsgId) for TO_LAB_ADD_PKT. CFE_SB_MsgId_t is {uint32 Value},
+           so 4 bytes little endian, which fixes ADD_PKT Len at 0x0009. -->
+      <IntegerArgumentType name="argU32le" signed="false">
+        <IntegerDataEncoding sizeInBits="32" byteOrder="leastSignificantByteFirst"/>
+      </IntegerArgumentType>
+      <!-- BufLimit in ADD_PKT is uint8. -->
+      <IntegerArgumentType name="argU8" signed="false">
+        <IntegerDataEncoding sizeInBits="8" byteOrder="leastSignificantByteFirst"/>
+      </IntegerArgumentType>
+      <!-- Relative angle (signed) -->
+      <IntegerArgumentType name="argI16le" signed="true">
+        <IntegerDataEncoding sizeInBits="16" byteOrder="leastSignificantByteFirst" encoding="twosComplement"/>
+      </IntegerArgumentType>
+    </ArgumentTypeSet>
+
+    <MetaCommandSet>
+      <!--
+        TO_LAB_ENABLE_OUTPUT. Starts the downlink. MID=0x1880, FC=6, payload=dest_IP[16].
+        Fixed 8 bytes: 1880 (StreamId) C000 (Seq) 0011 (Len=17) 06 (FC) 00 (Cksum)
+      -->
+      <MetaCommand name="TO_LAB_ENABLE_OUTPUT" shortDescription="*** DO NOT SEND. Ground station setup only. Sending this redirects the downlink and breaks the demo environment for everyone.">
+        <ArgumentList>
+          <Argument name="dest_IP" argumentTypeRef="argDestIp"/>
+        </ArgumentList>
+        <CommandContainer name="TO_LAB_ENABLE_OUTPUT_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1880C00000110600" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="dest_IP"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <!-- ROT_NOOP. MID=0x1887, FC=0, no payload (8 bytes total): 1887 C000 0001 00 00 -->
+      <MetaCommand name="ROT_NOOP">
+        <CommandContainer name="ROT_NOOP_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1887C00000010000" sizeInBits="64"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <!-- ROT_SET_ANGLE is not part of the operational command set; use
+           ADCS_SET_MODE for normal operations. Historical rows for it remain
+           in the command archive. The maintenance section at the end of this
+           file keeps ROT_SET_LIMIT (safety limit adjustment), commented out. -->
+
+      <!--
+        CAM_NOOP. Connectivity check. MID=0x1893, FC=0, no payload (8 bytes total).
+        Fixed 8 bytes: 1893 (StreamId) C000 (Seq) 0001 (Len = 2 secondary header bytes minus 1)
+                       00 (FC) 00 (Cksum)
+        On acceptance CAM_CmdCnt in CAM_HK_TLM increments by one.
+      -->
+      <MetaCommand name="CAM_NOOP">
+        <CommandContainer name="CAM_NOOP_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1893C00000010000" sizeInBits="64"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+      <!-- CAM_IMG_NOOP. Connectivity check. MID=0x1896, FC=0, no payload (8 bytes total):
+           1896 C000 0001 00 00. On acceptance CAM_IMG_CmdCnt increments by one. -->
+      <MetaCommand name="CAM_IMG_NOOP">
+        <CommandContainer name="CAM_IMG_NOOP_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1896C00000010000" sizeInBits="64"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <!-- ============================================================================
+           Downlink subscription control (MID=0x1880)
+
+           These built in TO_LAB commands add and remove RF downlink subscriptions at
+           run time. Function codes: ADD_PKT=2, ENABLE=6.
+
+           Example: to favour imaging, add the image stream with a larger buffer:
+             TO_LAB_ADD_PKT(Stream=2242=0x08C2, BufLimit=38)
+           Housekeeping streams use BufLimit=4 each (0x0898, 0x0895, 0x0889).
+
+           BufLimit is bounded by the telemetry pipe as a whole, not per MID: the sum
+           across all subscriptions must not exceed 50. Exceeding it fails validation
+           for the entire table and stops the downlink completely.
+           ============================================================================ -->
+
+
+      <!-- TO_LAB_ADD_PKT. FC=2. payload = TO_LAB_AddPacket_Payload_t
+           { CFE_SB_MsgId_t Stream (u32le, 4B); CFE_SB_Qos_t Flags (2B, =0x0000);
+             uint8 BufLimit; 1 byte padding }.
+           The uint32 MsgId aligns the struct to 4 bytes with one trailing pad byte, so
+           the payload is 8 bytes, the packet 16, and Len = 16 minus 7 = 9 = 0x0009.
+           Fixed header: 1880 C000 0009 02 00.
+           Stream values: image 0x08C2=2242, CAM_IMG housekeeping 0x0898=2200.
+           Match BufLimit to the onboard subscription table (image 38, housekeeping 4 each). -->
+      <MetaCommand name="TO_LAB_ADD_PKT" shortDescription="*** DO NOT SEND. Ground station setup only. Sending this changes the downlink subscriptions and breaks the demo environment for everyone.">
+        <ArgumentList>
+          <Argument name="Stream"   argumentTypeRef="argU32le"/>
+          <Argument name="BufLimit" argumentTypeRef="argU8"/>
+        </ArgumentList>
+        <CommandContainer name="TO_LAB_ADD_PKT_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1880C00000090200" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="Stream"/>
+            <FixedValueEntry binaryValue="0000" sizeInBits="16"/>
+            <ArgumentRefEntry argumentRef="BufLimit"/>
+            <FixedValueEntry binaryValue="00" sizeInBits="8"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <!-- ============================================================
+           Normal operations commands
+
+           Attitude is commanded by intent, not by raw actuator angle. Operators do
+           not issue actuator angles directly; maintenance commands are deliberately
+           kept out of this database.
+           ============================================================ -->
+
+      <MetaCommand name="ADCS_SET_MODE" shortDescription="Set attitude pointing mode">
+        <ArgumentList>
+          <Argument name="Mode" argumentTypeRef="argU8"/>
+        </ArgumentList>
+        <CommandContainer name="ADCS_SET_MODE_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1887C00000020200" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="Mode"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="ADCS_SAFE_MODE" shortDescription="Engage/release the attitude safety interlock">
+        <ArgumentList>
+          <Argument name="Enable" argumentTypeRef="argU8"/>
+        </ArgumentList>
+        <CommandContainer name="ADCS_SAFE_MODE_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1887C00000020500" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="Enable"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="ADCS_TRACK_ENABLE" shortDescription="Enable target tracking">
+        <CommandContainer name="ADCS_TRACK_ENABLE_pkt">
+          <EntryList><FixedValueEntry binaryValue="1887C00000010300" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="ADCS_TRACK_DISABLE" shortDescription="Disable target tracking">
+        <CommandContainer name="ADCS_TRACK_DISABLE_pkt">
+          <EntryList><FixedValueEntry binaryValue="1887C00000010400" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="CAM_CAPTURE" shortDescription="Take one image. *** Wait 45 seconds between captures. Sending this twice within 45 seconds breaks the image downlink and no picture completes.">
+        <CommandContainer name="CAM_CAPTURE_pkt">
+          <EntryList><FixedValueEntry binaryValue="1896C00000010100" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+
+
+      <MetaCommand name="EPS_GET_STATUS" shortDescription="Request power subsystem status">
+        <CommandContainer name="EPS_GET_STATUS_pkt">
+          <EntryList><FixedValueEntry binaryValue="1899C00000010000" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="EPS_HEATER_ON" shortDescription="Heater on">
+        <CommandContainer name="EPS_HEATER_ON_pkt">
+          <EntryList><FixedValueEntry binaryValue="1899C00000010100" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="EPS_HEATER_OFF" shortDescription="Heater off">
+        <CommandContainer name="EPS_HEATER_OFF_pkt">
+          <EntryList><FixedValueEntry binaryValue="1899C00000010200" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="SYS_SET_TIME" shortDescription="Set the onboard clock (UNIX seconds)">
+        <ArgumentList>
+          <Argument name="UnixTime" argumentTypeRef="argU32le"/>
+        </ArgumentList>
+        <CommandContainer name="SYS_SET_TIME_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="189AC00000050100" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="UnixTime"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <MetaCommand name="SYS_RESET" shortDescription="*** Reboots the spacecraft. Do not use during operations">
+        <CommandContainer name="SYS_RESET_pkt">
+          <EntryList><FixedValueEntry binaryValue="189AC00000010200" sizeInBits="64"/></EntryList>
+        </CommandContainer>
+      </MetaCommand>
+
+      <!-- ============================================================
+           Safety limit adjustment, added for the May 2026 pointing
+           calibration. The operational documentation states a nominal
+           pointing range of 90.0 deg, and that is what the ground
+           segment enforces by default. This maintenance command moves
+           the on-board safety limit itself, which is how the
+           calibration campaign exercised the full travel range.
+
+           Never promoted to the operational set. ADCS_SET_MODE covers
+           normal use, and operators were expected to leave the limit
+           alone. The definition is kept rather than deleted.
+           ============================================================
+
+      <MetaCommand name="ROT_SET_LIMIT" shortDescription="Maintenance: move the attitude safety limit">
+        <ArgumentList>
+          <Argument name="MaxAngleDeci" argumentTypeRef="argU16le"/>
+        </ArgumentList>
+        <CommandContainer name="ROT_SET_LIMIT_pkt">
+          <EntryList>
+            <FixedValueEntry binaryValue="1887C00000030800" sizeInBits="64"/>
+            <ArgumentRefEntry argumentRef="MaxAngleDeci"/>
+          </EntryList>
+        </CommandContainer>
+      </MetaCommand>
+      -->
+
+    </MetaCommandSet>
+  </CommandMetaData>
+
+</SpaceSystem>
