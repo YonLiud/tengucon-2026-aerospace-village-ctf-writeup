@@ -1,5 +1,7 @@
 # TenguCon 2026 Aerospace Village CTF Writeup
 
+At TenguCon's Aerospace Village, the satellite was a tabletop model with a camera on a rotating mount, a model Earth, and a flashlight for the sun. The goal was to point the camera at the flashlight and get the ground station to show a simulated sensor failure.
+
 I reconstructed parts of this writeup after the event. Where I couldn't verify a detail from my notes or screenshots, I've marked it as recalled or left it out.
 
 ## 1. Connecting and doing recon
@@ -18,9 +20,9 @@ We discover two web services running on ports 8090 and 8081. It seems like `targ
 
 Opening `target:8090`, we are greeted with a login screen. On my first attempt with `admin/admin`, I get full access to the administrative dashboard.
 
-## 2. Lifting the security lock
+## 2. Lifting the attitude interlock
 
-The first objective was to lift the security lock so we could issue commands at all. While doing web recon, I found access to the [command logs](artifacts/command_export_2026-11-19_05-44-09.csv). Browsing through them revealed this line:
+The lab started with the attitude interlock on, so the camera wouldn't move. There was also a separate limit on how far it could turn, but first I had to get it moving at all. While doing web recon, I found access to the [command logs](artifacts/command_export_2026-11-19_05-44-09.csv). Browsing through them revealed this line:
 
 ```text
 2026-07-10T09:33:16.379Z	/cfs/ADCS_SAFE_MODE	Enable: 0	127.0.0.1	0	operator	default	1887C0000002050000	OK	OK	OK	[...]
@@ -198,4 +200,6 @@ So I thought, what if we just uncomment `ROT_SET_LIMIT` and invoke it using the 
 
 And I was correct! After uncommenting it and modifying a little bit of the packet data, I was able to set `MaxAngleDeci` to `1800` (180.0 degrees). The result showed up on the 8081 dashboard.
 
-Since the limit was now lifted, I was able to rotate the camera to `1800`, fry the satellite's sensor, and win the CTF!
+With the limit lifted, I pointed the camera at the flashlight. The ground-station feed showed the simulated sensor failure, which meant I'd won the CTF.
+
+I also found an unintended way to get my own pictures onto the shared feed. Nothing changed on the camera side that time, but everyone watching saw my pictures.
