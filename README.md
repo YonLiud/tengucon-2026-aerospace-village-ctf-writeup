@@ -2,6 +2,8 @@
 
 At TenguCon's Aerospace Village, the satellite was a tabletop model with a camera on a rotating mount, a model Earth, and a flashlight for the sun. The goal was to point the camera at the flashlight and get the ground station to show a simulated sensor failure.
 
+![Tabletop demo setup: a flashlight standing in for the sun, a camera on a rotating mount, and a model Earth](artifacts/tabletop-setup.svg)
+
 I reconstructed parts of this writeup after the event. Where I couldn't verify a detail from my notes or screenshots, I've marked it as recalled or left it out.
 
 ## 1. Connecting and doing recon
